@@ -14,6 +14,13 @@ branch) and are skipped here -- this collects the 24 static letters only.
 Output: landmark_data.csv, one row per captured frame:
     label, person, view, p0_x, p0_y, ..., p20_x, p20_y   (3 + 42 columns)
 
+and, for the same frames in the same order, landmark_raw.csv: what MediaPipe
+returned before normalization (image and world landmarks, frame size,
+handedness), with the session, timestamp, device and camera settings. The
+features in landmark_data.csv are a summary that cannot be undone; if the
+normalization or the motion rules change, the raw file lets every recording be
+reprocessed instead of re-recorded. See dataset.RAW_HEADER.
+
 `view` is where the camera is: `front` (a camera facing the signer, which is
 every row collected before the glasses) or `firstperson` (the camera on the
 signer's head, looking down at their own hands). Pass --view, or answer the
@@ -42,6 +49,7 @@ Controls:
 """
 import argparse
 import csv
+import datetime
 import os
 import sys
 import time
@@ -54,6 +62,7 @@ from mediapipe.tasks.python import vision as mp_vision
 import camera
 from features import normalize_landmarks
 import dataset
+import hwprofile
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 LETTERS = [c for c in ALPHABET if c not in ("J", "Z")]  # motion signs, skipped
@@ -130,6 +139,30 @@ def open_output(person):
     return csv_file, writer
 
 
+def open_raw_output(path=None):
+    """Append to landmark_raw.csv, creating it with its header; refuse any
+    other header rather than write rows under the wrong columns."""
+    path = path or dataset.RAW_PATH
+    exists = os.path.exists(path) and os.path.getsize(path) > 0
+    if exists and dataset.read_header(path) != dataset.RAW_HEADER:
+        sys.exit(f"{path} has an unexpected header; not appending to it.")
+    raw_file = open(path, "a", newline="")
+    writer = csv.writer(raw_file)
+    if not exists:
+        writer.writerow(dataset.RAW_HEADER)
+    return raw_file, writer
+
+
+def camera_label(source):
+    """csi, or usb with the exposure camera.py set (usb:exp10000, usb:auto)."""
+    if source != "usb":
+        return source
+    exposure = camera.last_usb.get("exposure")
+    if exposure == "auto":
+        return "usb:auto"
+    return f"usb:exp{exposure}" if exposure else "usb"
+
+
 def main():
     p = argparse.ArgumentParser(description="Record labelled hand landmarks.")
     p.add_argument("--view", choices=dataset.VIEWS,
@@ -148,13 +181,19 @@ def main():
     )
     landmarker = mp_vision.HandLandmarker.create_from_options(options)
 
-    cap = camera.open_camera()   # ribbon camera if attached, else USB webcam
+    source = camera.detect_source()
+    cap = camera.open_camera(source=source)   # ribbon camera, else USB webcam
+    cam_label = camera_label(source)
+    device = hwprofile.device_label()
+    session = datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
     # Real elapsed time, as in main.py: MediaPipe's tracker smooths across
     # frames using these timestamps, and a fixed 33ms step tells it the camera
     # runs at exactly 30fps whatever it actually does.
     start_time = time.monotonic()
 
     csv_file, writer = open_output(person)
+    raw_file, raw_writer = open_raw_output()
 
     letter_idx = 0
     recording = False
@@ -196,7 +235,16 @@ def main():
                 if frame_count % CAPTURE_EVERY_N_FRAMES == 0:
                     row = ([current_letter, person, view]
                            + normalize_landmarks(landmarks, w, h).tolist())
+                    world = (result.hand_world_landmarks[0]
+                             if result.hand_world_landmarks else None)
+                    hand = (result.handedness[0][0]
+                            if result.handedness and result.handedness[0] else None)
+                    raw = dataset.raw_row(
+                        current_letter, person, view, session,
+                        frame_timestamp_ms, device, cam_label, w, h, True,
+                        landmarks, world, hand)
                     writer.writerow(row)
+                    raw_writer.writerow(raw)
                     saved_counts[current_letter] += 1
         else:
             cv2.putText(frame, "No hand detected", (10, h - 70),
@@ -229,10 +277,12 @@ def main():
             recording = not recording
 
     csv_file.close()
+    raw_file.close()
     landmarker.close()
     cap.release()
     cv2.destroyAllWindows()
-    print(f"Saved to {OUT_PATH} as '{person}' ({view})")
+    print(f"Saved to {OUT_PATH} and {dataset.RAW_PATH} as '{person}' "
+          f"({view}, {device}, {cam_label})")
     recorded = {k: v for k, v in saved_counts.items() if v}
     print("Per-label counts:", recorded)
     missing = [l for l in LABELS if not saved_counts[l]]

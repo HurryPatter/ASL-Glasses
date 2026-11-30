@@ -57,7 +57,7 @@ on Linux/macOS everything else works, but speech output will not.
 | --- | --- | --- |
 | `python main.py` | Live translation with a preview window | `q` quit · `r` reset · `s` speak (and clear) · `d` motion debug readout |
 | `python main.py --headless` | The glasses: no window. **Lower your hands for 1.5s to speak** (`--pause-ms`); `--button-pin N` adds a push button (short press speaks, long press discards); `--model` picks a classifier | — |
-| `python collect_data.py` | Record labeled landmark data → appends to `landmark_data.csv`. Asks who is signing and the camera view (`--view front` / `firstperson`) | `[` / `]` change label · `SPACE` record · `q` save & quit |
+| `python collect_data.py` | Record labeled landmark data → appends to `landmark_data.csv` (features) and `landmark_raw.csv` (what MediaPipe returned, so features can be recomputed later). Asks who is signing and the camera view (`--view front` / `firstperson`) | `[` / `]` change label · `SPACE` record · `q` save & quit |
 | `python train_classifier.py` | Train the MLP, reporting cross-person accuracy → `landmark_model.joblib`. `--train-view` / `--test-view` / `--seeds` / `--out`, see below | `--quick` skips the report |
 | `python evaluate.py` | Accuracy benchmark against known target letters; asks who is signing, the condition and the view → appends to `eval_results.csv`. `--model`, and `--width/--height/--fps` to emulate slower hardware | `SPACE` start 4s capture · `x` void · `n` skip · `q` quit |
 | `python hw_report.py` | Summarise `eval_results.csv` by device, view and hardware profile | — |
@@ -525,6 +525,7 @@ recorded in `eval_results.csv` through both the old and the new implementation.
 | `dataset.py` | Dataset schema (person, view), grouping, migration (stdlib only) |
 | `backfill_person.py` | One-off: adds `person` to pre-existing rows |
 | `landmark_data.csv` | Training data (30,807 rows, 27 classes, 5 signers) |
+| `landmark_raw.csv` | Raw MediaPipe output for every row collected from the glasses onward (image + world landmarks, frame size, handedness, session, camera) — `dataset.RAW_HEADER` |
 | `landmark_model.joblib` / `landmark_labels.json` | Trained model + label order (newer models carry their labels inside) |
 | `eval_results.csv` | Accumulated evaluation log |
 | `hand_landmarker.task` | MediaPipe hand landmarker model |

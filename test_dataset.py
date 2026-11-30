@@ -165,3 +165,73 @@ class TestView(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class P:
+    def __init__(self, x, y, z):
+        self.x, self.y, self.z = x, y, z
+
+
+class Hand:
+    def __init__(self, name, score):
+        self.category_name, self.score = name, score
+
+
+def fake_hand(offset=0.0):
+    return [P(0.1 + i * 0.01 + offset, 0.5 - i * 0.02, -0.001 * i) for i in range(21)]
+
+
+class TestRaw(unittest.TestCase):
+    """landmark_raw.csv: what MediaPipe returned, so features can be redone."""
+
+    def row(self, **kw):
+        args = dict(label="A", person="omar", view="firstperson",
+                    session="2026-11-30T20:00:00Z", t_ms=1234.7, device="pi5",
+                    camera="usb:exp10000", frame_w=640, frame_h=480,
+                    mirrored=True, landmarks=fake_hand(),
+                    world_landmarks=fake_hand(0.5), handedness=Hand("Right", 0.98765))
+        args.update(kw)
+        return dataset.raw_row(**args)
+
+    def test_header_shape(self):
+        self.assertEqual(len(dataset.RAW_HEADER), 12 + 63 + 63)
+        self.assertEqual(len(set(dataset.RAW_HEADER)), len(dataset.RAW_HEADER))
+        self.assertEqual(dataset.RAW_HEADER[:3], ["label", "person", "view"])
+
+    def test_row_matches_header(self):
+        r = self.row()
+        self.assertEqual(len(r), len(dataset.RAW_HEADER))
+        d = dict(zip(dataset.RAW_HEADER, r))
+        self.assertEqual((d["t_ms"], d["frame_w"], d["mirrored"]), (1234, 640, 1))
+        self.assertEqual((d["handedness"], d["handedness_score"]), ("Right", "0.9877"))
+        self.assertEqual(d["camera"], "usb:exp10000")
+        self.assertEqual(d["x1"], "0.110000")
+
+    def test_missing_world_and_handedness_are_blank(self):
+        r = self.row(world_landmarks=None, handedness=None)
+        d = dict(zip(dataset.RAW_HEADER, r))
+        self.assertEqual(len(r), len(dataset.RAW_HEADER))
+        self.assertEqual((d["handedness"], d["handedness_score"], d["wx0"]), ("", "", ""))
+
+    def test_wrong_landmark_count_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.row(landmarks=fake_hand()[:20])
+
+    def test_round_trip_through_a_csv_file(self):
+        path = os.path.join(tempfile.mkdtemp(), "raw.csv")
+        with open(path, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(dataset.RAW_HEADER)
+            w.writerow(self.row())
+            w.writerow(self.row(world_landmarks=None))
+        with open(path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        pts = dataset.raw_landmarks(rows[0])
+        world = dataset.raw_landmarks(rows[0], world=True)
+        self.assertEqual(len(pts), 21)
+        for got, want in zip(pts, fake_hand()):
+            self.assertAlmostEqual(got.x, want.x, places=6)
+            self.assertAlmostEqual(got.y, want.y, places=6)
+            self.assertAlmostEqual(got.z, want.z, places=6)
+        self.assertAlmostEqual(world[3].x, fake_hand(0.5)[3].x, places=6)
+        self.assertIsNone(dataset.raw_landmarks(rows[1], world=True))

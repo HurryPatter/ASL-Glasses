@@ -96,6 +96,37 @@ class TestNormalization(unittest.TestCase):
         self.assertSame(a, b)
 
 
+@unittest.skipUnless(HAVE_NUMPY, "needs numpy")
+class TestRawReproducesFeatures(unittest.TestCase):
+    """landmark_raw.csv exists so features can be recomputed later; check that
+    a raw row gives back the features collect_data.py wrote beside it."""
+
+    def test_features_recomputed_from_a_raw_row(self):
+        import csv
+        import dataset
+        from features import normalize_landmarks
+
+        class P:
+            def __init__(self, x, y, z=0.0):
+                self.x, self.y, self.z = x, y, z
+
+        w, h = 640, 480
+        lms = [P(lm.x, lm.y, -0.01) for lm in
+               to_landmarks(hand(3), w, h, dx=50, dy=20, scale=40, angle=0.4)]
+        stored = normalize_landmarks(lms, w, h)
+        row = dataset.raw_row("A", "omar", "firstperson", "s", 0, "pi5", "usb",
+                              w, h, True, lms)
+        path = os.path.join(tempfile.mkdtemp(), "raw.csv")
+        with open(path, "w", newline="") as fh:
+            csv.writer(fh).writerows([dataset.RAW_HEADER, row])
+        with open(path, newline="") as fh:
+            back = next(csv.DictReader(fh))
+        again = normalize_landmarks(dataset.raw_landmarks(back),
+                                    int(back["frame_w"]), int(back["frame_h"]))
+        # Raw coordinates are stored to 6 decimals (~0.0006px at 640 wide).
+        self.assertLess(max(abs(a - b) for a, b in zip(stored, again)), 1e-4)
+
+
 class TestOneDefinition(unittest.TestCase):
     """The normalization used to be copied into three files."""
 

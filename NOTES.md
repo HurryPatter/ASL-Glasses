@@ -594,8 +594,20 @@ in practice, the next step is a capped auto-exposure in software (never above
 ~20000).
 
 Next: re-run the first-person evaluation with the fixed exposure and
-`--view firstperson` (does Z come back at 25fps?), then store raw landmarks
-(review #6) before collecting first-person training data.
+`--view firstperson` (does Z come back at 25fps?), then collect first-person
+training data.
+
+**Raw landmarks are now stored (review #6, done before any first-person
+collection).** `collect_data.py` writes `landmark_raw.csv` beside
+`landmark_data.csv`, one row per feature row in the same order: image
+landmarks (x, y, z), MediaPipe's world landmarks (3D, metres, independent of
+camera angle), frame size, mirrored flag, handedness, session start,
+timestamp, device and camera/exposure. The 42 features can be recomputed from
+it exactly (to the 6 stored decimals; tested), so a change to the
+normalization, a new feature (3D from world landmarks for first person), or
+pixel-based J/Z work no longer means re-recording every signer. The 30,807
+front-view rows collected earlier have no raw counterpart and stay as they
+are.
 
 **Open questions**: exact deadline and defence date; whether testing with
 people outside the team needs ethics approval; who takes CAD and hardware.
