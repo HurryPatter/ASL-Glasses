@@ -541,6 +541,39 @@ make the chapter:
 6. Final printed glasses and body unit; evaluate on the glasses; battery,
    heat and end-to-end delay; record a demo video as a backup for the defence.
 
+### First-person transfer test: done (Hood W502N webcam, worn)
+
+Camera chosen: **Hood W502N** USB webcam (bought in Egypt), to be taken out
+of its case and built into the glasses. On the Pi 5 it offers MJPG 640x480 at
+30 or 25fps, has a manual focus ring and no autofocus, and **lacks the
+frame-rate lock controls** (`exposure_dynamic_framerate` /
+`exposure_auto_priority`), so `camera.py`'s lock reports failure. Desk
+benchmark: ~25.8fps steady, hand found 93-99%, 28ms processing per frame.
+
+Worn by the signer, looking down at their own hands, with the **front-trained
+model unchanged** (measurement 1, transfer):
+
+- **72/78 (92.3%)**: Hagar 25/26, Nourhan 24/26, Laila 23/26 — against 75/78
+  front view on the ribbon camera. Static letters 69/72, J 3/3, **Z 0/3**.
+- The front-view learning largely carries over; retraining on first-person
+  data is now a way to raise 92%, not a requirement.
+- **Frame rate fell to 17-21fps** during the evaluation (25-29 on the ribbon
+  camera), falling as the session went on. Suspected cause: the camera's
+  auto exposure metering the dark background (lap, floor, desk), lengthening
+  each frame and **overexposing the hands** — the signers saw washed-out
+  hands with lost finger detail. Overheating is not yet ruled out.
+- Z failing may be the frame rate, the viewing angle (from above, Z's
+  vertical strokes are foreshortened), or both. Re-test after the exposure
+  fix: if Z still fails at ~25fps, the motion rules need first-person tuning.
+- These rows were first recorded as `view=front` by mistake (wrong flag) and
+  were relabelled `firstperson`. Omar's partial run (A-F, stopped on purpose)
+  was removed.
+
+Next: exposure test (auto vs manual 8/15/25/33ms, camera worn), choose a
+fixed exposure for `camera.py`, re-run the first-person evaluation with
+`--view firstperson`, then store raw landmarks (review #6) before collecting
+first-person training data.
+
 **Open questions**: exact deadline and defence date; whether testing with
 people outside the team needs ethics approval; who takes CAD and hardware.
 
@@ -554,6 +587,9 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 - Held-out-person accuracy, seed-averaged: **86.8% letters, 87.3% all 27**.
 - End-to-end evaluation on the laptop: **149/156 (95.5%)** across four
   signers and six setups. On the Pi 5: **75/78 (96.2%)** across three signers.
+- **First person (W502N webcam worn by the signer), front-trained model:
+  72/78 (92.3%)** across three signers; Z 0/3, and the camera's exposure
+  needs fixing (hands overexposed, 17-21fps).
 - Remote access to the Pi works through Raspberry Pi Connect and SSH; see
   the README.
 - Glasses software ready ahead of the hardware: headless mode, speak by
@@ -562,10 +598,10 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 
 ## Next steps
 
-1. **First-person feasibility test** (Road to the glasses, step 1) — the
-   single most informative thing to do next. Run it with
-   `evaluate.py --view firstperson`.
-2. Order the glasses hardware (two USB camera candidates first).
+1. ~~First-person feasibility test~~ **done: 72/78** (see "First-person
+   transfer test"). Now: fix the W502N's exposure, re-run it.
+2. Glasses hardware: camera bought (W502N); open it and measure the board
+   after the exposure fix, then design the camera pod.
 3. On the Pi: `git pull`, `bash setup_pi.sh` (adds v4l-utils), then try
    `python main.py --headless` and `bash install_service.sh`.
 4. Feedback display for the wearer, once the part is chosen.
