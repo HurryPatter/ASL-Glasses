@@ -1,0 +1,6 @@
+exp_1000: 17.04 fps
+exp_3000: 25.50 fps
+exp_10000: 25.50 fps
+exp_20000: 25.45 fps
+exp_33000: 15.44 fps
+auto: 17.04 fps
