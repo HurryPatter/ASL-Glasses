@@ -593,9 +593,26 @@ it. A fixed exposure does not adapt to the room: if lighting varies too much
 in practice, the next step is a capped auto-exposure in software (never above
 ~20000).
 
-Next: re-run the first-person evaluation with the fixed exposure and
-`--view firstperson` (does Z come back at 25fps?), then collect first-person
-training data.
+**Re-run with exposure 10000 (first person, front-trained model):**
+
+| signer | auto exposure | exposure 10000 |
+|---|---|---|
+| Nourhan | 24/26 at 21fps | **26/26 at 25fps** |
+| Laila | 23/26 at 17fps | **25/26 at 25fps** |
+| static letters (both) | 45/48 | **48/48** |
+| exact (no stray letters) | 35/52 | **46/52** |
+| Z | 0/2 | 1/2 (Laila's read as X) |
+
+The steady frame rate removed the static misses and most of the stray
+letters (Nourhan's J: IJJO -> J). Z is better but still weak — it was 1/3 on
+the ribbon camera from the front too, so Z is a general weakness, not only a
+first-person one. Partial runs (Laila A-W, Omar A-H) and an Omar run taken
+before the fix was pulled were removed so each signer has one complete run
+per condition. Still to run under the fix: Hagar (25/26 before) and Omar.
+
+Next: Hagar and Omar under the fix, then collect first-person training data
+(raw landmarks are now stored, see below) with the camera tilted so the wrist
+stays in frame.
 
 **Raw landmarks are now stored (review #6, done before any first-person
 collection).** `collect_data.py` writes `landmark_raw.csv` beside
@@ -624,7 +641,7 @@ people outside the team needs ethics approval; who takes CAD and hardware.
   signers and six setups. On the Pi 5: **75/78 (96.2%)** across three signers.
 - **First person (W502N webcam worn by the signer), front-trained model:
   72/78 (92.3%)** across three signers; Z 0/3 at 17-21fps on auto
-  exposure. Now fixed at manual exposure 10000 (25fps); re-run pending.
+  exposure. With manual exposure 10000 (25fps): Nourhan 26/26, Laila 25/26.
 - Remote access to the Pi works through Raspberry Pi Connect and SSH; see
   the README.
 - Glasses software ready ahead of the hardware: headless mode, speak by
@@ -634,7 +651,8 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 ## Next steps
 
 1. ~~First-person feasibility test~~ **done: 72/78** (see "First-person
-   transfer test"). Exposure fixed (10000, 25fps); re-run it.
+   transfer test"). Exposure fixed (10000, 25fps): 51/52 so far; Hagar and
+   Omar to run.
 2. Glasses hardware: camera bought (W502N); open it and measure the board
    after the exposure fix, then design the camera pod.
 3. On the Pi: `git pull`, `bash setup_pi.sh` (adds v4l-utils), then try
