@@ -1,0 +1,12 @@
+usb camera 640x480, running 60s. Hold a hand in view.
+  t+   10s   20.4 fps, 50C, hand  58%
+  t+   20s   25.8 fps, 52C, hand  81%
+  t+   30s   25.8 fps, 53C, hand  88%
+  t+   40s   25.8 fps, 54C, hand  91%
+  t+   50s   25.8 fps, 52C, hand  93%
+
+640x480: 24.9 fps average over 60s (1492 frames, hand found in 1387 = 93%)
+  processing, hand in view: median  28.0 ms, p95  28.6 ms  (ceiling ~36 fps)
+  processing, no hand     : median  31.6 ms, p95  43.3 ms  (ceiling ~32 fps)
+  12-25fps: static letters and word signs fine, J/Z unreliable.
+  Try --width 320 --height 240 to buy frames.

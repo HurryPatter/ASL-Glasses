@@ -1,0 +1,11 @@
+usb camera 640x480, running 60s. Hold a hand in view.
+  t+   10s   24.8 fps, 51C, hand  92%
+  t+   20s   25.8 fps, 50C, hand  96%
+  t+   30s   25.8 fps, 54C, hand  98%
+  t+   40s   25.8 fps, 51C, hand  98%
+  t+   50s   25.7 fps, 51C, hand  99%
+
+640x480: 25.6 fps average over 60s (1537 frames, hand found in 1518 = 99%)
+  processing, hand in view: median  27.8 ms, p95  28.4 ms  (ceiling ~36 fps)
+  processing, no hand     : median  32.2 ms, p95  59.0 ms  (ceiling ~31 fps)
+  >= 25fps: motion signs (J/Z) should work. Full alphabet viable.
