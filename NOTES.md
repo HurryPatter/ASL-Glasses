@@ -608,7 +608,9 @@ letters (Nourhan's J: IJJO -> J). Z is better but still weak — it was 1/3 on
 the ribbon camera from the front too, so Z is a general weakness, not only a
 first-person one. Partial runs (Laila A-W, Omar A-H) and an Omar run taken
 before the fix was pulled were removed so each signer has one complete run
-per condition. Still to run under the fix: Hagar (25/26 before) and Omar.
+per condition. Still to run under the fix: Hagar (25/26 before) and Omar. In
+`eval_results.csv` the auto-exposure runs are device `pi5-w502n-auto` and the
+exposure-10000 runs `pi5-w502n`, so `hw_report.py` keeps them apart.
 
 Next: Hagar and Omar under the fix, then collect first-person training data
 (raw landmarks are now stored, see below) with the camera tilted so the wrist
