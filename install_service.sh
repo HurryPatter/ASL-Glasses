@@ -9,8 +9,8 @@
 #
 # It runs `python main.py --headless` as a systemd user service, restarted if
 # it crashes, and kept running without anyone logged in (loginctl linger).
-# ASL_* variables set when you install (ASL_CAMERA, ASL_CAMERA_EV, ASL_TTS,
-# ASL_PIPER_MODEL, ASL_DEVICE) are carried into the service.
+# ASL_* variables set when you install (ASL_CAMERA, ASL_CAMERA_EV, ASL_EXPOSURE,
+# ASL_TTS, ASL_PIPER_MODEL, ASL_DEVICE) are carried into the service.
 #
 # While it runs it holds the camera, so stop it before evaluate.py,
 # collect_data.py, bench_pi.py or a windowed main.py:
@@ -58,7 +58,7 @@ for arg in "$@"; do
 done
 
 ENV_LINES=""
-for var in ASL_CAMERA ASL_CAMERA_EV ASL_TTS ASL_PIPER_MODEL ASL_DEVICE; do
+for var in ASL_CAMERA ASL_CAMERA_EV ASL_EXPOSURE ASL_TTS ASL_PIPER_MODEL ASL_DEVICE; do
     if [[ -n "${!var:-}" ]]; then
         ENV_LINES+="Environment=$(sdquote "$var=${!var}")"$'\n'
     fi

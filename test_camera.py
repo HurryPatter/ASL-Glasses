@@ -189,7 +189,8 @@ PI5_WITH_WEBCAM = {
 class TestUsbOnLinux(CameraTest):
     """The Pi: find the USB camera, ask for 640x480 MJPEG at 30fps, lock it."""
 
-    def load(self, nodes=PI5_WITH_WEBCAM, lock_ok=True, **kw):
+    def load(self, nodes=PI5_WITH_WEBCAM, lock_ok=True, exposure_ok=True,
+             env=None, **kw):
         cam, cv2, pc = super().load(cameras=[], **kw)
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
@@ -198,7 +199,10 @@ class TestUsbOnLinux(CameraTest):
 
         def run(cmd, **_):
             self.calls.append(cmd)
-            ok = lock_ok and cmd[-1].startswith("exposure_dynamic_framerate")
+            if cmd[-1].startswith(("auto_exposure", "exposure_time_absolute")):
+                ok = exposure_ok
+            else:
+                ok = lock_ok and cmd[-1].startswith("exposure_dynamic_framerate")
             return types.SimpleNamespace(returncode=0 if ok else 1)
 
         for name, value in (("_linux", lambda: True), ("SYSFS_V4L", root)):
@@ -208,7 +212,19 @@ class TestUsbOnLinux(CameraTest):
         p = mock.patch.object(cam, "lock_frame_rate",
                               lambda dev: real_lock(dev, run=run))
         p.start(); self.addCleanup(p.stop)
+        real_exposure = self.real_exposure = cam.set_usb_exposure
+        p = mock.patch.object(cam, "set_usb_exposure",
+                              lambda dev, v: real_exposure(dev, v, run=run))
+        p.start(); self.addCleanup(p.stop)
+        p = mock.patch.dict(os.environ, env or {}, clear=False)
+        p.start(); self.addCleanup(p.stop)
+        if "ASL_EXPOSURE" not in (env or {}):
+            os.environ.pop("ASL_EXPOSURE", None)
         return cam, cv2, pc
+
+    def ctl(self):
+        """The -c argument of every v4l2-ctl call, in order."""
+        return [c[-1] for c in self.calls]
 
     def test_pi5_camera_nodes_are_skipped(self):
         cam, _, _ = self.load()
@@ -237,9 +253,70 @@ class TestUsbOnLinux(CameraTest):
     def test_older_control_name_is_tried_and_failure_is_reported(self):
         cam, _, _ = self.load(lock_ok=False)
         cam.open_camera()
-        self.assertEqual([c[-1] for c in self.calls],
+        self.assertEqual(self.ctl()[:2],
                          ["exposure_dynamic_framerate=0", "exposure_auto_priority=0"])
         self.assertIsNone(cam.last_usb["locked"])
+
+    # Manual exposure: the W502N has no frame-rate lock and fell to 17fps on
+    # auto, so a camera that cannot lock gets a fixed exposure instead.
+
+    def test_locked_camera_keeps_auto_exposure(self):
+        cam, _, _ = self.load()
+        cam.open_camera()
+        self.assertEqual(self.ctl(), ["exposure_dynamic_framerate=0"])
+        self.assertIsNone(cam.last_usb["exposure"])
+
+    def test_unlockable_camera_gets_the_default_manual_exposure(self):
+        cam, _, _ = self.load(lock_ok=False)
+        cam.open_camera()
+        self.assertEqual(self.ctl()[2:], [
+            "auto_exposure=1", f"exposure_time_absolute={cam.USB_EXPOSURE_DEFAULT}"])
+        self.assertEqual(cam.last_usb["exposure"], cam.USB_EXPOSURE_DEFAULT)
+
+    def test_manual_mode_and_exposure_are_separate_calls(self):
+        # Sent together, a camera still on auto ignores the exposure time.
+        cam, _, _ = self.load(lock_ok=False)
+        cam.open_camera()
+        self.assertEqual(len(self.calls), 4)
+        self.assertTrue(all(len(c) == 5 for c in self.calls))
+
+    def test_asl_exposure_sets_another_value(self):
+        cam, _, _ = self.load(lock_ok=False, env={"ASL_EXPOSURE": "20000"})
+        cam.open_camera()
+        self.assertEqual(self.ctl()[-1], "exposure_time_absolute=20000")
+        self.assertEqual(cam.last_usb["exposure"], 20000)
+
+    def test_asl_exposure_applies_to_a_locked_camera_too(self):
+        cam, _, _ = self.load(env={"ASL_EXPOSURE": "5000"})
+        cam.open_camera()
+        self.assertEqual(self.ctl()[-1], "exposure_time_absolute=5000")
+
+    def test_asl_exposure_auto_hands_exposure_back(self):
+        cam, _, _ = self.load(lock_ok=False, env={"ASL_EXPOSURE": "auto"})
+        cam.open_camera()
+        self.assertEqual(self.ctl()[2:], ["auto_exposure=3"])
+        self.assertEqual(cam.last_usb["exposure"], "auto")
+
+    def test_nonsense_asl_exposure_falls_back_to_the_default(self):
+        cam, _, _ = self.load()
+        for text in ("bright", "-5", "0", "1.5"):
+            self.assertEqual(cam.requested_exposure(False, {"ASL_EXPOSURE": text}),
+                             cam.USB_EXPOSURE_DEFAULT, text)
+            self.assertIsNone(cam.requested_exposure(True, {"ASL_EXPOSURE": text}))
+
+    def test_rejected_exposure_is_reported_and_not_fatal(self):
+        cam, _, _ = self.load(lock_ok=False, exposure_ok=False)
+        cap = cam.open_camera()
+        self.assertIsNotNone(cap)
+        self.assertIsNone(cam.last_usb["exposure"])
+        self.assertEqual(self.ctl()[2:], ["auto_exposure=1"])   # stops at the failure
+
+    def test_missing_v4l2_ctl_for_exposure_is_not_fatal(self):
+        cam, _, _ = self.load()
+
+        def missing(*a, **k):
+            raise FileNotFoundError("v4l2-ctl")
+        self.assertFalse(self.real_exposure(8, 10000, run=missing))
 
     def test_missing_v4l2_ctl_is_not_fatal(self):
         cam, _, _ = self.load()

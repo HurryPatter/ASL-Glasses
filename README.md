@@ -354,6 +354,15 @@ hand; `ASL_CAMERA_EV=1 python main.py` (or `2`) brightens further using gain.
 Camera Module 3's autofocus is set to continuous so a hand at arm's length
 stays sharp.
 
+**The glasses' webcam (Hood W502N) runs on a fixed exposure.** It has no
+frame-rate lock, and on auto exposure it fell to 17fps and blurred moving
+hands. `camera.py` therefore switches any USB camera that cannot lock its
+frame rate to manual exposure 10000 (~25fps, clear finger detail, measured
+with `exposure_test.sh`). If a room looks too dark or too bright, change it:
+`ASL_EXPOSURE=15000 python main.py` (higher is brighter; above ~20000 this
+camera loses frame rate), or `ASL_EXPOSURE=auto` to give control back to the
+camera. Set it before `bash install_service.sh` and the service keeps it.
+
 **Open: the first Pi run rendered grey curtains deep blue.** A red/blue swap
 would leave grey grey, so this points at white balance (camera module, tuning
 or mixed lighting) rather than channel order. To settle it, compare

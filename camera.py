@@ -27,6 +27,15 @@ with a bare cv2.VideoCapture(0):
     v4l-utils), so it brightens with gain instead, as the ribbon camera does.
     Cameras without that control, or without v4l2-ctl, are opened anyway; the
     check in `python camera.py` says which happened.
+  - A camera that has no such control can only be kept at full speed by
+    fixing its exposure by hand. The glasses' webcam (Hood W502N) is one: on
+    auto it dropped to 17fps and blurred moving hands. It is switched to
+    manual exposure USB_EXPOSURE_DEFAULT whenever the frame-rate lock fails.
+    ASL_EXPOSURE overrides: a number for another manual value, or `auto` to
+    hand exposure back to the camera. The number is in the camera's own
+    units, which differ between cameras -- on the W502N 10000 is ~10ms, 20000
+    still holds 25fps and 33000 drops to 15fps; measure a new camera with
+    exposure_test.sh before trusting this default on it.
 
 Frames are always BGR, as OpenCV and the rest of the pipeline expect.
 Picamera2's "RGB888" format is, despite the name, stored B,G,R -- which is
@@ -52,6 +61,11 @@ SYSFS_V4L = "/sys/class/video4linux"
 # The control that lets a UVC camera slow its frame rate for longer exposures,
 # under its current name and the one older kernels use.
 DYNAMIC_FPS_CONTROLS = ("exposure_dynamic_framerate", "exposure_auto_priority")
+
+# Manual exposure for a USB camera that cannot lock its frame rate. Measured
+# on the Hood W502N worn as on the glasses: 25fps with clear finger detail
+# (exposure_test2/). Camera-specific units; see the module docstring.
+USB_EXPOSURE_DEFAULT = 10000
 
 # What the last open_camera() did for a USB camera, for `python camera.py`.
 last_usb = {}
@@ -162,6 +176,44 @@ def lock_frame_rate(device, run=subprocess.run):
     return None
 
 
+def requested_exposure(locked, env=None):
+    """The manual exposure to set on a USB camera, "auto", or None to leave it.
+
+    ASL_EXPOSURE wins: a positive whole number, or "auto". Unset (or not
+    understood), the default applies only when the frame rate could not be
+    locked -- a camera that locked keeps its frame rate on auto by itself.
+    """
+    env = os.environ if env is None else env
+    text = env.get("ASL_EXPOSURE", "").strip().lower()
+    if text == "auto":
+        return "auto"
+    if text.isdigit() and int(text) > 0:
+        return int(text)
+    return None if locked else USB_EXPOSURE_DEFAULT
+
+
+def set_usb_exposure(device, value, run=subprocess.run):
+    """Put a UVC camera on manual exposure `value`, or back on auto ("auto").
+
+    Two separate v4l2-ctl calls on purpose: a camera still in auto mode
+    ignores an exposure time sent with the switch to manual (seen on the
+    W502N). Returns True if the camera accepted it.
+    """
+    if value == "auto":
+        steps = ["auto_exposure=3"]
+    else:
+        steps = ["auto_exposure=1", f"exposure_time_absolute={value}"]
+    for step in steps:
+        try:
+            r = run(["v4l2-ctl", "-d", f"/dev/video{device}", "-c", step],
+                    capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if r.returncode != 0:
+            return False
+    return True
+
+
 def open_camera(width=None, height=None, fps=30, index=0, source=None):
     """Open a camera and return a VideoCapture-like object.
 
@@ -192,8 +244,12 @@ def open_camera(width=None, height=None, fps=30, index=0, source=None):
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
     cap.set(cv2.CAP_PROP_FPS, fps)
+    locked = lock_frame_rate(device)
+    exposure = requested_exposure(locked)
+    if exposure is not None and not set_usb_exposure(device, exposure):
+        exposure = None
     last_usb.clear()
-    last_usb.update(device=device, found=nodes, locked=lock_frame_rate(device))
+    last_usb.update(device=device, found=nodes, locked=locked, exposure=exposure)
     return cap
 
 
@@ -317,9 +373,17 @@ if __name__ == "__main__":
             print(f"  frame rate locked ({last_usb['locked']}=0): it will not "
                   f"slow down in dim light")
         else:
-            print("  could not lock the frame rate (no such control, or v4l2-ctl "
-                  "missing: sudo apt install v4l-utils). Check fps in a dim room "
-                  "with bench_pi.py.")
+            print("  this camera has no frame-rate lock (or v4l2-ctl is "
+                  "missing: sudo apt install v4l-utils)")
+        if last_usb["exposure"] == "auto":
+            print("  exposure: auto (ASL_EXPOSURE=auto) -- may drop below 25fps "
+                  "in dim light")
+        elif last_usb["exposure"]:
+            print(f"  exposure: manual {last_usb['exposure']} (ASL_EXPOSURE "
+                  f"changes it: higher is brighter, too high costs frame rate)")
+        elif not last_usb["locked"]:
+            print("  exposure: could not be set -- the camera stays on auto and "
+                  "may drop below 25fps in dim light")
     if isinstance(cap, PiCamera):
         print("controls:", {k: v for k, v in cap.controls.items()
                             if k != "FrameDurationLimits"} or "defaults")

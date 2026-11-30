@@ -569,10 +569,33 @@ model unchanged** (measurement 1, transfer):
   were relabelled `firstperson`. Omar's partial run (A-F, stopped on purpose)
   was removed.
 
-Next: exposure test (auto vs manual 8/15/25/33ms, camera worn), choose a
-fixed exposure for `camera.py`, re-run the first-person evaluation with
-`--view firstperson`, then store raw landmarks (review #6) before collecting
-first-person training data.
+**Exposure test (camera worn, `exposure_test2/`)** confirmed the cause:
+
+| exposure | fps | picture |
+|---|---|---|
+| auto | 17.0 | brightest, hands washed out |
+| 3000 | 25.5 | too dark |
+| 10000 | 25.5 | slightly dim, finger detail clear |
+| 20000 | 25.5 | bright, detail clear, nothing clipped |
+| 33000 | 15.4 | bright but too slow |
+
+Auto exposure measured exactly the evaluation's 17fps. The long exposure also
+blurs a moving hand, which is likely the "fading detail" the signers saw and
+part of why Z failed. The camera tops out at ~25.5fps even at short
+exposures. Its exposure units are not the usual 100us (max 100000; 330 was
+near black), and it ignores an exposure sent together with the switch to
+manual, so the two are sent separately.
+
+**Decision: fixed manual exposure 10000** (chosen by Omar; shorter means less
+blur). `camera.py` applies it to any USB camera that cannot lock its frame
+rate; `ASL_EXPOSURE` overrides (a number, or `auto`), and the service carries
+it. A fixed exposure does not adapt to the room: if lighting varies too much
+in practice, the next step is a capped auto-exposure in software (never above
+~20000).
+
+Next: re-run the first-person evaluation with the fixed exposure and
+`--view firstperson` (does Z come back at 25fps?), then store raw landmarks
+(review #6) before collecting first-person training data.
 
 **Open questions**: exact deadline and defence date; whether testing with
 people outside the team needs ethics approval; who takes CAD and hardware.
@@ -588,8 +611,8 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 - End-to-end evaluation on the laptop: **149/156 (95.5%)** across four
   signers and six setups. On the Pi 5: **75/78 (96.2%)** across three signers.
 - **First person (W502N webcam worn by the signer), front-trained model:
-  72/78 (92.3%)** across three signers; Z 0/3, and the camera's exposure
-  needs fixing (hands overexposed, 17-21fps).
+  72/78 (92.3%)** across three signers; Z 0/3 at 17-21fps on auto
+  exposure. Now fixed at manual exposure 10000 (25fps); re-run pending.
 - Remote access to the Pi works through Raspberry Pi Connect and SSH; see
   the README.
 - Glasses software ready ahead of the hardware: headless mode, speak by
@@ -599,7 +622,7 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 ## Next steps
 
 1. ~~First-person feasibility test~~ **done: 72/78** (see "First-person
-   transfer test"). Now: fix the W502N's exposure, re-run it.
+   transfer test"). Exposure fixed (10000, 25fps); re-run it.
 2. Glasses hardware: camera bought (W502N); open it and measure the board
    after the exposure fix, then design the camera pod.
 3. On the Pi: `git pull`, `bash setup_pi.sh` (adds v4l-utils), then try
