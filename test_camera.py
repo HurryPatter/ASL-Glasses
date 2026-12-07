@@ -334,7 +334,8 @@ class TestUsbOnLinux(CameraTest):
     def test_no_image_help_names_the_likely_cause(self):
         cam, _, _ = self.load(nodes={0: ("/sys/devices/platform/rp1-cfe", 0)})
         cam.open_camera()
-        with mock.patch.dict(os.environ, {"ASL_CAMERA": ""}):
+        with mock.patch.dict(os.environ, {"ASL_CAMERA": ""}), \
+             mock.patch.object(cam, "service_running", return_value=False):
             msg = cam.no_image_help("usb")
         self.assertIn("No USB camera was found", msg)
         self.assertIn("ASL_CAMERA=usb", msg)
@@ -342,7 +343,9 @@ class TestUsbOnLinux(CameraTest):
     def test_no_image_help_when_a_camera_was_found(self):
         cam, _, _ = self.load()
         cam.open_camera()
-        with mock.patch.dict(os.environ, {"ASL_CAMERA": "usb"}):
+        with mock.patch.dict(os.environ, {"ASL_CAMERA": "usb"}), \
+             mock.patch.object(cam, "service_running", return_value=False), \
+             mock.patch.object(cam, "camera_holders", return_value=[]):
             msg = cam.no_image_help("usb")
         self.assertNotIn("No USB camera was found", msg)
         self.assertNotIn("put ASL_CAMERA=usb", msg)
@@ -470,3 +473,76 @@ class TestLowLight(CameraTest):
         cam, cap = self.open()
         self.assertEqual(cam.exposure_report({}, cap.frame_us),
                          ["no exposure metadata from the camera"])
+
+
+class TestBusyCamera(CameraTest):
+    """The commonest failure: the autostart translator still holds the camera."""
+
+    def setUp(self):
+        self.cam, _, _ = self.load(cameras=[])
+        p = mock.patch.object(self.cam, "_linux", return_value=True)
+        p.start(); self.addCleanup(p.stop)
+
+    def run_result(self, code):
+        calls = []
+
+        def run(cmd, **_):
+            calls.append(cmd)
+            return types.SimpleNamespace(returncode=code)
+        return run, calls
+
+    def test_service_running_asks_systemd(self):
+        run, calls = self.run_result(0)
+        self.assertTrue(self.cam.service_running(run=run, env={}))
+        self.assertEqual(calls[0], ["systemctl", "--user", "is-active", "--quiet",
+                                    "asl-glasses"])
+        run, _ = self.run_result(3)
+        self.assertFalse(self.cam.service_running(run=run, env={}))
+
+    def test_the_service_never_blames_itself(self):
+        run, calls = self.run_result(0)
+        self.assertFalse(self.cam.service_running(run=run, env={"INVOCATION_ID": "x"}))
+        self.assertEqual(calls, [])
+
+    def test_no_systemctl_is_not_fatal(self):
+        def missing(*a, **k):
+            raise FileNotFoundError("systemctl")
+        self.assertFalse(self.cam.service_running(run=missing, env={}))
+
+    def fake_proc(self, holders):
+        """holders: {pid: (cmdline, [fd targets])}"""
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        for pid, (cmd, targets) in holders.items():
+            os.makedirs(os.path.join(root, str(pid), "fd"))
+            with open(os.path.join(root, str(pid), "cmdline"), "wb") as fh:
+                fh.write(cmd.replace(" ", "\0").encode() + b"\0")
+            for i, t in enumerate(targets):
+                os.symlink(t, os.path.join(root, str(pid), "fd", str(i)))
+        return root
+
+    def test_camera_holders_finds_the_process(self):
+        root = self.fake_proc({
+            100: ("python main.py --headless", ["/dev/null", "/dev/video8"]),
+            200: ("bash", ["/dev/pts/0"]),
+            300: ("python evaluate.py", ["/dev/video8"]),     # this process
+        })
+        self.assertEqual(self.cam.camera_holders(8, proc=root, own_pid=300),
+                         [(100, "python main.py --headless")])
+        self.assertEqual(self.cam.camera_holders(9, proc=root, own_pid=300), [])
+
+    def test_help_puts_the_service_first(self):
+        with mock.patch.object(self.cam, "service_running", return_value=True):
+            msg = self.cam.no_image_help("usb")
+        self.assertIn("systemctl --user stop asl-glasses", msg)
+        self.assertNotIn("plugged in", msg)
+
+    def test_help_names_another_holder(self):
+        self.cam.last_usb.clear()
+        self.cam.last_usb.update(device=8, found=[8])
+        with mock.patch.object(self.cam, "service_running", return_value=False), \
+             mock.patch.object(self.cam, "camera_holders",
+                               return_value=[(4242, "python main.py")]):
+            msg = self.cam.no_image_help("usb")
+        self.assertIn("python main.py (pid 4242)", msg)
+        self.assertIn("kill 4242", msg)

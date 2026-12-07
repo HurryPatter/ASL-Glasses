@@ -254,9 +254,10 @@ def run(args):
     stopping = {"now": False}
     signal.signal(signal.SIGTERM, lambda *_: stopping.update(now=True))
 
-    cap = camera.open_camera()   # ribbon camera if attached, else USB
+    source = camera.detect_source()
+    cap = camera.open_camera(source=source)   # ribbon camera, else USB
     if not cap.isOpened():
-        raise SystemExit("Could not open the camera. Check it with: python camera.py")
+        raise SystemExit("Could not open the camera.\n  " + camera.no_image_help(source))
     start = time.monotonic()
     frame_no = 0
     show_debug = False
@@ -350,8 +351,8 @@ def run(args):
             cv2.destroyAllWindows()
     if camera_lost:
         raise SystemExit(f"Camera stopped delivering frames for {CAMERA_GRACE_S:g}s; "
-                         f"exiting with an error so the service restarts it. "
-                         f"Check the connection with: python camera.py")
+                         f"exiting with an error so the service restarts it.\n  "
+                         + camera.no_image_help(source))
     return frame_no
 
 

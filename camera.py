@@ -253,13 +253,86 @@ def open_camera(width=None, height=None, fps=30, index=0, source=None):
     return cap
 
 
+SERVICE_NAME = "asl-glasses"      # the autostart unit install_service.sh writes
+
+
+def service_running(run=subprocess.run, env=None):
+    """True if the autostart translator is running -- and so holding the camera.
+
+    False when this process IS that service (systemd sets INVOCATION_ID), so
+    the service never tells itself to stop itself.
+    """
+    env = os.environ if env is None else env
+    if not _linux() or env.get("INVOCATION_ID"):
+        return False
+    try:
+        r = run(["systemctl", "--user", "is-active", "--quiet", SERVICE_NAME],
+                capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def camera_holders(device, proc="/proc", own_pid=None):
+    """Other processes with /dev/video<device> open, as (pid, command) pairs.
+
+    Reads /proc/<pid>/fd, which shows only this user's processes -- enough,
+    since everything here (the service included) runs as the same user.
+    """
+    own_pid = os.getpid() if own_pid is None else own_pid
+    target = f"/dev/video{device}"
+    found = []
+    try:
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
+    except OSError:
+        return found
+    for pid in pids:
+        if int(pid) == own_pid:
+            continue
+        fd_dir = os.path.join(proc, pid, "fd")
+        try:
+            fds = os.listdir(fd_dir)
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                if os.readlink(os.path.join(fd_dir, fd)) == target:
+                    break
+            except OSError:
+                continue
+        else:
+            continue
+        try:
+            with open(os.path.join(proc, pid, "cmdline"), "rb") as fh:
+                cmd = fh.read().replace(b"\0", b" ").decode(errors="replace").strip()
+        except OSError:
+            cmd = "?"
+        found.append((int(pid), cmd or "?"))
+    return found
+
+
 def no_image_help(source):
-    """What to tell someone when the camera gives no frames."""
+    """What to tell someone when the camera gives no frames: the likely cause
+    first -- most often the autostart translator still holding the camera."""
+    lines = ["The camera gave no image."]
+    if service_running():
+        return "\n  ".join(lines + [
+            f"The autostart translator ({SERVICE_NAME}) is running and holds "
+            f"the camera. Stop it first:",
+            f"    systemctl --user stop {SERVICE_NAME}",
+            f"(start it again later with: systemctl --user start {SERVICE_NAME})"])
+    device = last_usb.get("device") if source == "usb" else None
+    holders = camera_holders(device) if (device is not None and _linux()) else []
+    if holders:
+        for pid, cmd in holders:
+            lines.append(f"Another program is using the camera: {cmd} (pid {pid}).")
+        lines.append("Close it (Q in its window, or Ctrl+C in its terminal), or: "
+                     f"kill {holders[0][0]}")
+        return "\n  ".join(lines)
     if source == "csi":
         return ("The ribbon camera gave no image. Check its cable at both ends "
                 "(power off first), and run `python camera.py`.")
     found = last_usb.get("found")
-    lines = ["The camera gave no image."]
     if not found and _linux():
         lines.append("No USB camera was found at all: is the webcam plugged in? "
                      "Try a blue USB port, then check `v4l2-ctl --list-devices`.")
@@ -377,7 +450,7 @@ if __name__ == "__main__":
         ok, frame = cap.read()
     if not ok:
         cap.release()
-        sys.exit("frame: NONE -- camera opened but gave no image")
+        sys.exit("frame: NONE -- " + no_image_help(src))
     print("frame:", frame.shape)
     cv2.imwrite("camera_check.jpg", frame)
     print("saved camera_check.jpg")

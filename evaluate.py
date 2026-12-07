@@ -43,6 +43,7 @@ LABELS_PATH = "landmark_labels.json"
 CONFIDENCE_THRESHOLD = 0.85
 CAPTURE_WINDOW_S = 4.0          # how long you get per letter before it auto-advances
 RESULTS_PATH = "eval_results.csv"
+CAMERA_GRACE_S = 2.0            # a camera silent this long has gone, not hiccuped
 
 TARGET_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"  # includes J/Z, unlike collect_data.py
 
@@ -168,7 +169,12 @@ def main():
     )
 
     # Ribbon camera if attached, else USB webcam; see camera.py.
-    cap = camera.open_camera(args.width, args.height)
+    source = camera.detect_source()
+    cap = camera.open_camera(args.width, args.height, source=source)
+    if not cap.isOpened():
+        landmarker.close()
+        raise SystemExit("ERROR: could not open the camera.\n  "
+                         + camera.no_image_help(source))
     # Cameras snap to the nearest mode they support, so record what was
     # actually delivered rather than what was requested.
     actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -207,10 +213,21 @@ def main():
     print("is your error, not the pipeline's, and it moves a 25-capture run by")
     print("four points.\n")
 
+    camera_failed = False
+    failing_since = None
     while letter_idx < len(sequence):
         ret, frame = cap.read()
         if not ret:
-            break
+            # A dropped frame is retried; a camera silent for CAMERA_GRACE_S
+            # ends the run with an error rather than a normal-looking summary.
+            now = time.monotonic()
+            failing_since = failing_since or now
+            if now - failing_since >= CAMERA_GRACE_S:
+                camera_failed = True
+                break
+            time.sleep(0.05)
+            continue
+        failing_since = None
         timestamp_ms = int((time.monotonic() - start_time) * 1000)
         if not limiter.should_process(timestamp_ms):
             # Dropped before any processing: this is what a board that cannot
@@ -329,7 +346,13 @@ def main():
         misses = [(t, c) for t, c, ok in results if not ok]
         if misses:
             print("Missed:", ", ".join(f"{t}->'{c}'" for t, c in misses))
-    print(f"\nAll results appended to {RESULTS_PATH}")
+        print(f"\nAll results appended to {RESULTS_PATH}")
+    else:
+        print("\nNothing was recorded this run.")
+    if camera_failed:
+        raise SystemExit("ERROR: the camera stopped giving images"
+                         + (" -- the captures before that are saved." if results
+                            else ".") + "\n  " + camera.no_image_help(source))
 
 
 if __name__ == "__main__":

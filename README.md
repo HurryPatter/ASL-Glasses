@@ -400,7 +400,10 @@ bash install_service.sh --uninstall
 It runs `main.py --headless` as a systemd user service, restarts it if it
 crashes, and says "Ready" when it starts. **While it runs it holds the camera**:
 stop it before `evaluate.py`, `collect_data.py`, `bench_pi.py` or a windowed
-`main.py`, and restart it after a `git pull`.
+`main.py`, and restart it after a `git pull`. If you forget, those scripts
+now say so ("The autostart translator (asl-glasses) is running and holds the
+camera") instead of a bare "could not open the camera"; they also name any
+other program holding it, and say when no USB camera was found at all.
 
 ### Working remotely (no monitor)
 

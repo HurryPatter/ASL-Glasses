@@ -70,9 +70,11 @@ def main():
     args = p.parse_args()
 
     source = camera.detect_source()
-    cap = camera.open_camera(args.width, args.height, index=args.camera)
+    cap = camera.open_camera(args.width, args.height, index=args.camera,
+                             source=source)
     if not cap.isOpened():
-        raise SystemExit(f"could not open {source} camera {args.camera}")
+        raise SystemExit(f"could not open {source} camera {args.camera}.\n  "
+                         + camera.no_image_help(source))
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
@@ -128,6 +130,9 @@ def main():
     elapsed = time.monotonic() - t0
     landmarker.close()
     cap.release()
+    if not frames:
+        raise SystemExit("No frames at all, so nothing was measured.\n  "
+                         + camera.no_image_help(source))
 
     fps = frames / elapsed if elapsed else 0.0
     found = detections / frames if frames else 0.0
