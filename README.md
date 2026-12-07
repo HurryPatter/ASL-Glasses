@@ -524,9 +524,9 @@ recorded in `eval_results.csv` through both the old and the new implementation.
 | `test_hwprofile.py` | Frame limiter, device detection, results migration |
 | `dataset.py` | Dataset schema (person, view), grouping, migration (stdlib only) |
 | `backfill_person.py` | One-off: adds `person` to pre-existing rows |
-| `landmark_data.csv` | Training data (30,807 rows, 27 classes, 5 signers) |
+| `landmark_data.csv` | Training data (46,226 rows, 27 classes: 30,807 front-view + 15,419 first-person) |
 | `landmark_raw.csv` | Raw MediaPipe output for every row collected from the glasses onward (image + world landmarks, frame size, handedness, session, camera) — `dataset.RAW_HEADER` |
-| `landmark_model.joblib` / `landmark_labels.json` | Trained model + label order (newer models carry their labels inside) |
+| `landmark_model.joblib` / `landmark_labels.json` | Trained model + label order (newer models carry their labels inside). Trained on both views; 95.2% leave-one-person-out on first-person frames (see NOTES) |
 | `eval_results.csv` | Accumulated evaluation log |
 | `hand_landmarker.task` | MediaPipe hand landmarker model |
 

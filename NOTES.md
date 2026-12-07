@@ -628,6 +628,39 @@ pixel-based J/Z work no longer means re-recording every signer. The 30,807
 front-view rows collected earlier have no raw counterpart and stay as they
 are.
 
+### First-person training data and the three-model comparison (Dec 7)
+
+Collected with the W502N worn, tilted so the wrist stays in frame (wrist
+inside the image in >99.8% of frames for four signers, 97.8% for Riad):
+**15,419 first-person rows from five signers** — Hagar 3,864, Laila 2,957,
+Nourhan 2,902, Riad 2,880, Hassan 2,816 — every label (24 static letters +
+3 word signs) at ~100 rows per signer; Hagar recorded A-G two or three times.
+All at manual exposure 6000 except part of Hagar's (10000): the room was
+brighter than the one 10000 was chosen in. Hassan has no front-view data, so
+he is an entirely new signer to every model. Omar has no first-person data.
+
+Leave-one-person-out on first-person frames, seeds 0/42/123 averaged
+(frame-level; live accuracy is higher because the debouncer filters single
+wrong frames):
+
+| model trained on | mean | hagar | hassan | laila | nourhan | riad |
+|---|---|---|---|---|---|---|
+| front only (previous model) | 89.3% | 88.4 | 89.4 | 88.8 | 89.0 | 90.6 |
+| first person only | 93.3% | 93.0 | 92.4 | 92.0 | 92.3 | 96.8 |
+| **both views** | **95.2%** | 92.6 | 91.8 | 98.5 | 97.2 | 95.8 |
+
+- The front-view model transfers, with one large blind spot: **D read as X**
+  (1,333 frames) — from above, D's raised index looks like X's hook. Also
+  G->P, V->K, C->O, E->M.
+- First-person data alone has different blind spots: H/Q/G -> P, M/N/S.
+- Both together cover each other: D->X falls to 336, V->K and E->M mostly
+  vanish. Remaining weak pairs: D->X, C->O, R->H, G->P.
+
+**Decision: the shipped model (`landmark_model.joblib`) is now trained on
+both views, all 46,226 rows** (`python train_classifier.py --train-view all
+--quick`). Next: live first-person evaluation with it on the Pi, to compare
+against 51/52 (front model, exposure 10000).
+
 **Open questions**: exact deadline and defence date; whether testing with
 people outside the team needs ethics approval; who takes CAD and hardware.
 
@@ -635,10 +668,11 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 
 - Full pipeline working end-to-end, fully on-device, **on the Raspberry Pi 5**
   as well as the laptop (`pi5` branch).
-- Training data: **30,807 rows across 27 classes** (24 static letters plus
-  `HELLO`, `IHATEYOU`, `ILY`) from five signers; word signs validated across
-  three of them.
-- Held-out-person accuracy, seed-averaged: **86.8% letters, 87.3% all 27**.
+- Training data: **46,226 rows across 27 classes** (24 static letters plus
+  `HELLO`, `IHATEYOU`, `ILY`): 30,807 front-view from five signers, 15,419
+  first-person from five (Hassan new).
+- Held-out-person accuracy, seed-averaged: front view **86.8% letters, 87.3%
+  all 27**; first person **95.2%** with the shipped both-views model.
 - End-to-end evaluation on the laptop: **149/156 (95.5%)** across four
   signers and six setups. On the Pi 5: **75/78 (96.2%)** across three signers.
 - **First person (W502N webcam worn by the signer), front-trained model:
@@ -652,9 +686,11 @@ people outside the team needs ethics approval; who takes CAD and hardware.
 
 ## Next steps
 
-1. ~~First-person feasibility test~~ **done: 72/78** (see "First-person
-   transfer test"). Exposure fixed (10000, 25fps): 51/52 so far; Hagar and
-   Omar to run.
+1. ~~First-person feasibility test~~ **done: 72/78**, then 51/52 with the
+   exposure fixed. ~~First-person data + retrain~~ **done: both-views model
+   shipped, 95.2% frame-level**. Now: live first-person evaluation with it.
+   Software auto-exposure (capped at ~20000) proposed: the fixed value had to
+   drop from 10000 to 6000 in a brighter room.
 2. Glasses hardware: camera bought (W502N); open it and measure the board
    after the exposure fix, then design the camera pod.
 3. On the Pi: `git pull`, `bash setup_pi.sh` (adds v4l-utils), then try
