@@ -80,6 +80,9 @@ LANDMARKER_PATH = "hand_landmarker.task"
 OUT_PATH = "landmark_data.csv"
 CAPTURE_EVERY_N_FRAMES = 2  # avoid logging near-duplicate consecutive frames
 
+# A camera that stops giving frames for this long has gone, not hiccuped.
+CAMERA_GRACE_S = 2.0
+
 # Past this many rows for one label, a person is mostly contributing duplicate
 # frames. Measured: accuracy on an unseen signer plateaued at roughly 4,000
 # training rows total, so ~100 per label per person is where effort is better
@@ -183,6 +186,10 @@ def main():
 
     source = camera.detect_source()
     cap = camera.open_camera(source=source)   # ribbon camera, else USB webcam
+    if not cap.isOpened():
+        landmarker.close()
+        sys.exit("ERROR: could not open the camera.\n  "
+                 + camera.no_image_help(source))
     cam_label = camera_label(source)
     device = hwprofile.device_label()
     session = datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -209,10 +216,21 @@ def main():
     print("Moving it around the frame, closer/further, or rotating it in the")
     print("image plane does NOTHING -- the hand frame normalizes all three away.")
 
+    camera_failed = False
+    failing_since = None
     while True:
         ret, frame = cap.read()
         if not ret:
-            break
+            # A dropped frame is retried; only a camera that stays silent
+            # ends the session -- and says so, rather than reporting "Saved".
+            now = time.monotonic()
+            failing_since = failing_since or now
+            if now - failing_since >= CAMERA_GRACE_S:
+                camera_failed = True
+                break
+            time.sleep(0.05)
+            continue
+        failing_since = None
         frame = cv2.flip(frame, 1)
         h, w = frame.shape[:2]
 
@@ -281,13 +299,20 @@ def main():
     landmarker.close()
     cap.release()
     cv2.destroyAllWindows()
-    print(f"Saved to {OUT_PATH} and {dataset.RAW_PATH} as '{person}' "
-          f"({view}, {device}, {cam_label})")
     recorded = {k: v for k, v in saved_counts.items() if v}
-    print("Per-label counts:", recorded)
-    missing = [l for l in LABELS if not saved_counts[l]]
-    if missing:
-        print(f"Not recorded this session: {', '.join(missing)}")
+    if recorded:
+        print(f"Saved {sum(recorded.values())} rows to {OUT_PATH} and "
+              f"{dataset.RAW_PATH} as '{person}' ({view}, {device}, {cam_label})")
+        print("Per-label counts:", recorded)
+        missing = [l for l in LABELS if not saved_counts[l]]
+        if missing:
+            print(f"Not recorded this session: {', '.join(missing)}")
+    else:
+        print("Nothing was recorded this session.")
+    if camera_failed:
+        sys.exit("ERROR: the camera stopped giving images"
+                 + (" -- rows recorded before that are saved." if recorded
+                    else ".") + "\n  " + camera.no_image_help(source))
 
 
 if __name__ == "__main__":

@@ -253,6 +253,22 @@ def open_camera(width=None, height=None, fps=30, index=0, source=None):
     return cap
 
 
+def no_image_help(source):
+    """What to tell someone when the camera gives no frames."""
+    if source == "csi":
+        return ("The ribbon camera gave no image. Check its cable at both ends "
+                "(power off first), and run `python camera.py`.")
+    found = last_usb.get("found")
+    lines = ["The camera gave no image."]
+    if not found and _linux():
+        lines.append("No USB camera was found at all: is the webcam plugged in? "
+                     "Try a blue USB port, then check `v4l2-ctl --list-devices`.")
+    if os.environ.get("ASL_CAMERA", "").strip().lower() != "usb":
+        lines.append("For the webcam, put ASL_CAMERA=usb in front of the command.")
+    lines.append("`ASL_CAMERA=usb python camera.py` tests the webcam on its own.")
+    return "\n  ".join(lines)
+
+
 def fourcc_text(cap):
     code = int(cap.get(cv2.CAP_PROP_FOURCC))
     if code <= 0:                       # not opened, or the backend cannot say

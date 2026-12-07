@@ -331,6 +331,23 @@ class TestUsbOnLinux(CameraTest):
         cam, _, _ = self.load(nodes=nodes)
         self.assertEqual(cam.open_camera(index=1).index, 10)
 
+    def test_no_image_help_names_the_likely_cause(self):
+        cam, _, _ = self.load(nodes={0: ("/sys/devices/platform/rp1-cfe", 0)})
+        cam.open_camera()
+        with mock.patch.dict(os.environ, {"ASL_CAMERA": ""}):
+            msg = cam.no_image_help("usb")
+        self.assertIn("No USB camera was found", msg)
+        self.assertIn("ASL_CAMERA=usb", msg)
+
+    def test_no_image_help_when_a_camera_was_found(self):
+        cam, _, _ = self.load()
+        cam.open_camera()
+        with mock.patch.dict(os.environ, {"ASL_CAMERA": "usb"}):
+            msg = cam.no_image_help("usb")
+        self.assertNotIn("No USB camera was found", msg)
+        self.assertNotIn("put ASL_CAMERA=usb", msg)
+        self.assertIn("ribbon", cam.no_image_help("csi"))
+
     def test_no_usb_camera_falls_back_to_the_index(self):
         cam, _, _ = self.load(nodes={0: ("/sys/devices/platform/rp1-cfe", 0)})
         self.assertEqual(cam.open_camera().index, 0)
