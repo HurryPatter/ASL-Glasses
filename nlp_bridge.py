@@ -1,6 +1,7 @@
 from importlib.resources import files
 
 from symspellpy import SymSpell, Verbosity
+from symspellpy.editdistance import DistanceAlgorithm, EditDistance
 
 # Team names -- always recognized, independent of academic/normal mode.
 TEAM_NAMES = ["omar", "hagar", "laila", "nourhan", "hassan", "hassanein", "crossfit"]
@@ -14,6 +15,12 @@ WORD_SIGNS = {
     "IHATEYOU": "I hate you",
     "HELLO": "Hello",
 }
+
+# A team name misspelled by one letter splits into dictionary words ("has ane
+# in" for HASANEIN), so the names are matched across the split pieces. The
+# pieces only become a name when one of them is a word this rare or not a
+# word at all: "has an" or "hassan in" are plain English and stay as signed.
+RARE_WORD_COUNT = 10**7
 
 
 class NLPBridge:
@@ -30,6 +37,8 @@ class NLPBridge:
         self.sym_spell.load_dictionary(dictionary_path, term_index=0, count_index=1)
 
         self._inject_names()
+        self._distance = EditDistance(DistanceAlgorithm.DAMERAU_OSA)
+        self._longest_name = max(len(n) for n in TEAM_NAMES)
 
         self.mode = mode
         self._inject_domain_vocab()
@@ -80,6 +89,7 @@ class NLPBridge:
             return ""
         tokens = self.sym_spell.word_segmentation(
             raw_string.lower(), max_edit_distance=0).corrected_string.split()
+        tokens = self._names_first(tokens)
         known = [self._is_word(t) for t in tokens]
 
         words = []
@@ -109,6 +119,50 @@ class NLPBridge:
                 i = j
             last_is_free = False
         return self._format(words)
+
+    def _names_first(self, tokens):
+        """Join split pieces back into a team name they misspell by one
+        letter, before anything else corrects the pieces as ordinary words.
+        Without this a slip inside a name was never repaired: HASANEIN read
+        "Has ane in", HASSANEN "Hassan en", NOURAN "N our an"."""
+        out = []
+        i = 0
+        while i < len(tokens):
+            best = None             # (distance, -pieces, name, end)
+            for j in range(i + 1, len(tokens) + 1):
+                span = tokens[i:j]
+                joined = "".join(span)
+                if len(joined) > self._longest_name + 1:
+                    break
+                if span[0] in TEAM_NAMES and j == i + 1:
+                    continue        # already the name, or a different one
+                if not any(self._is_rare(t) for t in span):
+                    continue
+                for name in TEAM_NAMES:
+                    if len(name) < 5 or abs(len(name) - len(joined)) > 1:
+                        continue
+                    d = self._distance.compare(joined, name, 1)
+                    if d < 0:
+                        continue
+                    cand = (d, -(j - i), name, j)
+                    if best is None or cand < best:
+                        best = cand
+            if best:
+                out.append(best[2])
+                i = best[3]
+            else:
+                out.append(tokens[i])
+                i += 1
+        return out
+
+    def _is_rare(self, token):
+        """Not a word, or a word rare enough that a slipped name is the
+        likelier reading. A team name itself never counts as rare."""
+        if token in TEAM_NAMES:
+            return False
+        if not self._is_word(token):
+            return True
+        return self.sym_spell.words.get(token, 0) < RARE_WORD_COUNT
 
     def _is_word(self, token):
         # Every single letter is in the frequency dictionary; only these two

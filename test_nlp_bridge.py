@@ -148,6 +148,26 @@ class TestFingerspellingCorrection(unittest.TestCase):
 
     def test_names_are_capitalised(self):
         self.check("HAGAR", "Hagar")
+        self.check("MYNAMEISHASSANEIN", "My name is Hassanein")
+
+    def test_a_slip_inside_a_name_still_gives_the_name(self):
+        # The pieces a slipped name splits into are dictionary words, so it
+        # used to come out as words: "Has ane in", "Hassan en", "N our an".
+        self.check("HASANEIN", "Hassanein")     # dropped letter
+        self.check("HASSANEN", "Hassanein")
+        self.check("NOURAN", "Nourhan")
+        self.check("HAGR", "Hagar")
+        self.check("LAILQ", "Laila")            # misread letter
+        self.check("CROSSFITT", "Crossfit")     # extra letter
+        self.check("IAMHASANEIN", "I am Hassanein")
+        self.check("MYNAMEISNOURAN", "My name is Nourhan")
+
+    def test_plain_english_next_to_a_name_is_not_swallowed(self):
+        # "has an" is one letter from Hassan and "hassan in" from Hassanein,
+        # but they are common words and stay as signed.
+        self.check("SHEHASANAPPLE", "She has an apple")
+        self.check("HASSANINTHEROOM", "Hassan in the room")
+        self.check("CROSSFITNESS", "Cross fitness")
 
 
 if __name__ == "__main__":

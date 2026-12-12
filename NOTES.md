@@ -349,6 +349,26 @@ letter. About 1ms for a 36-letter sentence, and still cached per commit.
 Remaining blind spot: a wrong letter that happens to spell a real word
 (GODMORNING reads "God morning") cannot be caught without a language model.
 
+### FIXED: a slip inside a team name split it into words (Dec 12)
+
+A name spelled exactly came out right, but one wrong, missing or extra
+letter split it into dictionary words, which then counted as correct:
+HASANEIN read "Has ane in", HASSANEN "Hassan en", NOURAN "N our an". Of
+every one-letter slip of the seven names (2,423), only 66 came back as the
+name.
+
+`_names_first()` now runs right after the split: neighbouring pieces that,
+joined, are one letter from a name become that name, but only when one of
+the pieces is not a word or a rare one (under 10M in the frequency list).
+So "has an" and "Hassan in" stay as signed. Result: 2,112 of 2,423 slips
+now give the name. On 3,000 phrases from README/NOTES plus the 18,000
+commonest words nothing changed except two phrases that contained names. Of
+all 70,000 dictionary words alone, 9 rare ones now read as a name: Leila,
+Layla, Lila, Lala -> Laila; agar, hangar, haar, hadar, harar -> Hagar.
+Omar is excluded: at 4 letters one slip is a quarter of the name. No
+measurable time cost (0.9ms for 41 letters, as before). Hassanein was
+added to the names the same day. Riad is not on the list yet.
+
 ### FIXED: `audio.py` was Windows-only and spliced text into a command
 
 It shelled out to PowerShell with `f'$s.Speak("{text}")'`. That could not run on
