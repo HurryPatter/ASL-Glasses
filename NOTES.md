@@ -700,6 +700,8 @@ people outside the team needs ethics approval; who takes CAD and hardware.
   exposure. With manual exposure 10000 (25fps): Nourhan 26/26, Laila 25/26.
 - Remote access to the Pi works through Raspberry Pi Connect and SSH; see
   the README.
+- **Demo video recorded (Dec 13)** with the both-views model and the name
+  fix, as the backup for the defence. Kept outside the repo.
 - Glasses software ready ahead of the hardware: headless mode, speak by
   lowering the hands, USB camera support, first-person data column and
   training options, start at power-on. Not yet run on the Pi.
@@ -711,8 +713,9 @@ people outside the team needs ethics approval; who takes CAD and hardware.
    shipped, 95.2% frame-level**. Now: live first-person evaluation with it.
    Software auto-exposure (capped at ~20000) proposed: the fixed value had to
    drop from 10000 to 6000 in a brighter room.
-2. Glasses hardware: camera bought (W502N); open it and measure the board
-   after the exposure fix, then design the camera pod.
+2. Glasses hardware: board measured (25 x 30 x 23 mm), v2 camera pod drafted
+   (30 deg tilt). Still to confirm before printing: tilt angle, forehead
+   room, whether the lens sticks out of the 23 mm.
 3. On the Pi: `git pull`, `bash setup_pi.sh` (adds v4l-utils), then try
    `python main.py --headless` and `bash install_service.sh`.
 4. Feedback display for the wearer, once the part is chosen.
