@@ -52,7 +52,7 @@ VIEWS = (FRONT, FIRSTPERSON)
 #   camera       csi, or usb plus the exposure set (usb:exp10000, usb:auto)
 #   frame_w/h    frame size in pixels
 #   mirrored     1 if the frame was flipped left-right before MediaPipe saw it
-#                (collect_data.py always flips, as main.py does)
+#                (flipped unless ASL_MIRROR=0, as in main.py and evaluate.py)
 #   handedness   MediaPipe's Left/Right for that (mirrored) image, and its score
 #   x_i, y_i     landmark i in normalised image coordinates (0-1), z_i its
 #                relative depth, as MediaPipe gives them

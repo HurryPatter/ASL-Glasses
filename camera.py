@@ -37,6 +37,16 @@ with a bare cv2.VideoCapture(0):
     still holds 25fps and 33000 drops to 15fps; measure a new camera with
     exposure_test.sh before trusting this default on it.
 
+Mirroring. main.py, collect_data.py and evaluate.py flip every frame
+left-right, as a selfie view does, because the cameras first faced the signer.
+On the glasses the camera looks down at the wearer's own hands, and there a
+mirror swaps left and right against what the wearer sees. ASL_MIRROR=0 turns
+the flip off in all three (mirror_enabled), so what is watched, recorded and
+evaluated stays the same picture. Recognition is unaffected either way: the
+features mirror every hand onto one side (features.py) and the J/Z checks
+measure how far the hand moves, not which way. Rows recorded since the raw
+landmark file carry a `mirrored` column saying which it was.
+
 Frames are always BGR, as OpenCV and the rest of the pipeline expect.
 Picamera2's "RGB888" format is, despite the name, stored B,G,R -- which is
 why it is the format asked for below.
@@ -174,6 +184,17 @@ def lock_frame_rate(device, run=subprocess.run):
         if r.returncode == 0:
             return control
     return None
+
+
+def mirror_enabled(env=None):
+    """Whether to flip frames left-right before anything sees them.
+
+    On (the default) unless ASL_MIRROR is 0, off, no or false. See the module
+    docstring: off suits the worn camera, on the camera facing the signer.
+    """
+    env = os.environ if env is None else env
+    text = env.get("ASL_MIRROR", "").strip().lower()
+    return text not in ("0", "off", "no", "false")
 
 
 def requested_exposure(locked, env=None):
@@ -453,7 +474,11 @@ if __name__ == "__main__":
         sys.exit("frame: NONE -- " + no_image_help(src))
     print("frame:", frame.shape)
     cv2.imwrite("camera_check.jpg", frame)
-    print("saved camera_check.jpg")
+    print("saved camera_check.jpg (as the camera sends it, never mirrored)")
+    print("mirror: " + ("on -- main/collect/evaluate flip left-right "
+                        "(ASL_MIRROR=0 turns it off, for the worn camera)"
+                        if mirror_enabled() else
+                        "off (ASL_MIRROR=0) -- the picture is not flipped"))
     if last_usb:
         print(f"USB camera /dev/video{last_usb['device']} "
               f"(USB cameras found: {last_usb['found'] or 'none'}), "

@@ -256,6 +256,7 @@ def run(args):
 
     source = camera.detect_source()
     cap = camera.open_camera(source=source)   # ribbon camera, else USB
+    mirror = camera.mirror_enabled()          # ASL_MIRROR=0: worn camera
     if not cap.isOpened():
         raise SystemExit("Could not open the camera.\n  " + camera.no_image_help(source))
     start = time.monotonic()
@@ -297,7 +298,8 @@ def run(args):
                 time.sleep(0.05)
                 continue
             failing_since = None
-            frame = cv2.flip(frame, 1)
+            if mirror:
+                frame = cv2.flip(frame, 1)
             frame_no += 1
             # Real elapsed time, not an assumed frame duration: this is what
             # keeps MediaPipe's tracker and the motion timing right whatever

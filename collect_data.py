@@ -186,6 +186,7 @@ def main():
 
     source = camera.detect_source()
     cap = camera.open_camera(source=source)   # ribbon camera, else USB webcam
+    mirror = camera.mirror_enabled()          # ASL_MIRROR=0: worn camera
     if not cap.isOpened():
         landmarker.close()
         sys.exit("ERROR: could not open the camera.\n  "
@@ -231,7 +232,8 @@ def main():
             time.sleep(0.05)
             continue
         failing_since = None
-        frame = cv2.flip(frame, 1)
+        if mirror:
+            frame = cv2.flip(frame, 1)
         h, w = frame.shape[:2]
 
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB,
@@ -259,7 +261,7 @@ def main():
                             if result.handedness and result.handedness[0] else None)
                     raw = dataset.raw_row(
                         current_letter, person, view, session,
-                        frame_timestamp_ms, device, cam_label, w, h, True,
+                        frame_timestamp_ms, device, cam_label, w, h, mirror,
                         landmarks, world, hand)
                     writer.writerow(row)
                     raw_writer.writerow(raw)

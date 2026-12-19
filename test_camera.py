@@ -356,6 +356,39 @@ class TestUsbOnLinux(CameraTest):
         self.assertEqual(cam.open_camera().index, 0)
 
 
+class TestMirror(CameraTest):
+    """ASL_MIRROR=0 turns the selfie-style flip off for the worn camera."""
+
+    def test_on_by_default(self):
+        cam, _, _ = self.load(cameras=[])
+        self.assertTrue(cam.mirror_enabled({}))
+        self.assertTrue(cam.mirror_enabled({"ASL_MIRROR": ""}))
+        self.assertTrue(cam.mirror_enabled({"ASL_MIRROR": "1"}))
+
+    def test_off_words(self):
+        cam, _, _ = self.load(cameras=[])
+        for text in ("0", "off", "OFF", " no ", "false"):
+            self.assertFalse(cam.mirror_enabled({"ASL_MIRROR": text}), text)
+
+    def test_reads_the_environment(self):
+        cam, _, _ = self.load(cameras=[])
+        with mock.patch.dict(os.environ, {"ASL_MIRROR": "0"}):
+            self.assertFalse(cam.mirror_enabled())
+
+    def test_every_program_flips_only_when_mirroring(self):
+        # Watched, recorded and evaluated must be the same picture: a flip
+        # left unconditional in one of them would split them apart.
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("main.py", "collect_data.py", "evaluate.py"):
+            with open(os.path.join(here, name), encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            self.assertIn("camera.mirror_enabled()", "\n".join(lines), name)
+            flips = [i for i, l in enumerate(lines) if "cv2.flip(" in l]
+            self.assertTrue(flips, name)
+            for i in flips:
+                self.assertEqual(lines[i - 1].strip(), "if mirror:", name)
+
+
 class TestRibbonCamera(CameraTest):
 
     def open(self, *args, **fake):

@@ -363,6 +363,16 @@ with `exposure_test.sh`). If a room looks too dark or too bright, change it:
 camera loses frame rate), or `ASL_EXPOSURE=auto` to give control back to the
 camera. Set it before `bash install_service.sh` and the service keeps it.
 
+**Mirror: `ASL_MIRROR=0` for the worn camera.** `main.py`, `collect_data.py`
+and `evaluate.py` flip the picture left-right like a selfie, which suits a
+camera facing the signer. Looking down from the glasses that swaps the
+wearer's left and right, so turn it off there:
+`ASL_CAMERA=usb ASL_EXPOSURE=6000 ASL_MIRROR=0 python main.py`. It applies to
+all three programs and the service (set it before `install_service.sh`).
+Recognition does not change: the features already mirror every hand onto one
+side, and J/Z only measure how far the hand moves. `python camera.py` says
+whether it is on; `landmark_raw.csv` records it per row (`mirrored`).
+
 **Open: the first Pi run rendered grey curtains deep blue.** A red/blue swap
 would leave grey grey, so this points at white balance (camera module, tuning
 or mixed lighting) rather than channel order. To settle it, compare

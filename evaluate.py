@@ -171,6 +171,7 @@ def main():
     # Ribbon camera if attached, else USB webcam; see camera.py.
     source = camera.detect_source()
     cap = camera.open_camera(args.width, args.height, source=source)
+    mirror = camera.mirror_enabled()          # ASL_MIRROR=0: worn camera
     if not cap.isOpened():
         landmarker.close()
         raise SystemExit("ERROR: could not open the camera.\n  "
@@ -237,7 +238,8 @@ def main():
                 break
             continue
 
-        frame = cv2.flip(frame, 1)
+        if mirror:
+            frame = cv2.flip(frame, 1)
         h, w = frame.shape[:2]
         frame_no += 1
 

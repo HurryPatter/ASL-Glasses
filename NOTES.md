@@ -648,6 +648,19 @@ pixel-based J/Z work no longer means re-recording every signer. The 30,807
 front-view rows collected earlier have no raw counterpart and stay as they
 are.
 
+### Mirror setting for the worn camera (Dec 19)
+
+Every program flipped frames left-right (selfie view), set up when the
+camera faced the signer. From the glasses that swaps the wearer's left and
+right in the preview. `ASL_MIRROR=0` now turns the flip off in `main.py`,
+`collect_data.py` and `evaluate.py` together (`camera.mirror_enabled`), and
+the service carries it. Default unchanged (on), so earlier runs stay
+comparable. No effect on recognition, checked in the code rather than
+assumed: `normalize_landmarks` mirrors every hand so the thumb is on +x, and
+the J/Z checks use `abs()` and max-min ranges, never a direction. The raw
+file's `mirrored` column now records the real setting instead of always 1.
+All earlier data and evaluations were mirrored.
+
 ### First-person training data and the three-model comparison (Dec 7)
 
 Collected with the W502N worn, tilted so the wrist stays in frame (wrist
