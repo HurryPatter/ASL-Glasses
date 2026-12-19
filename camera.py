@@ -44,8 +44,16 @@ mirror swaps left and right against what the wearer sees. ASL_MIRROR=0 turns
 the flip off in all three (mirror_enabled), so what is watched, recorded and
 evaluated stays the same picture. Recognition is unaffected either way: the
 features mirror every hand onto one side (features.py) and the J/Z checks
-measure how far the hand moves, not which way. Rows recorded since the raw
+never ask which way the hand moves sideways (only up/down, see Rotation). Rows recorded since the raw
 landmark file carry a `mirrored` column saying which it was.
+
+Rotation. A camera mounted upside down in the glasses gives an upside-down
+picture. ASL_ROTATE=180 turns it the right way up in the same three programs
+(rotation, orient). Unlike the mirror this matters for recognition: static
+letters are unaffected (the features remove in-plane rotation), but J and Z
+both require the hand to move *down* the image, so upside down they cannot
+fire. Rotation is applied before the mirror. Only 180 is offered: 90 or 270
+would turn the picture portrait, which nothing has been tested on.
 
 Frames are always BGR, as OpenCV and the rest of the pipeline expect.
 Picamera2's "RGB888" format is, despite the name, stored B,G,R -- which is
@@ -195,6 +203,22 @@ def mirror_enabled(env=None):
     env = os.environ if env is None else env
     text = env.get("ASL_MIRROR", "").strip().lower()
     return text not in ("0", "off", "no", "false")
+
+
+def rotation(env=None):
+    """180 if ASL_ROTATE=180 (camera mounted upside down), otherwise 0."""
+    env = os.environ if env is None else env
+    return 180 if env.get("ASL_ROTATE", "").strip() == "180" else 0
+
+
+def orient(frame, rotate=0, mirror=True):
+    """The frame turned the right way up, then mirrored if asked: the one
+    place main.py, collect_data.py and evaluate.py fix the picture."""
+    if rotate == 180:
+        frame = cv2.rotate(frame, cv2.ROTATE_180)
+    if mirror:
+        frame = cv2.flip(frame, 1)
+    return frame
 
 
 def requested_exposure(locked, env=None):
@@ -479,6 +503,10 @@ if __name__ == "__main__":
                         "(ASL_MIRROR=0 turns it off, for the worn camera)"
                         if mirror_enabled() else
                         "off (ASL_MIRROR=0) -- the picture is not flipped"))
+    print("rotate: " + ("180 (ASL_ROTATE=180) -- turned the right way up"
+                        if rotation() == 180 else
+                        "none (ASL_ROTATE=180 if the picture is upside down: "
+                        "J and Z need it the right way up)"))
     if last_usb:
         print(f"USB camera /dev/video{last_usb['device']} "
               f"(USB cameras found: {last_usb['found'] or 'none'}), "

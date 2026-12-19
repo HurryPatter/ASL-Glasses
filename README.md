@@ -370,8 +370,16 @@ wearer's left and right, so turn it off there:
 `ASL_CAMERA=usb ASL_EXPOSURE=6000 ASL_MIRROR=0 python main.py`. It applies to
 all three programs and the service (set it before `install_service.sh`).
 Recognition does not change: the features already mirror every hand onto one
-side, and J/Z only measure how far the hand moves. `python camera.py` says
-whether it is on; `landmark_raw.csv` records it per row (`mirrored`).
+side, and J/Z never check which way the hand moves sideways. `python camera.py`
+says whether it is on; `landmark_raw.csv` records it per row (`mirrored`).
+
+**Rotate: `ASL_ROTATE=180` if the camera is mounted upside down.** This one
+does matter: J and Z both require the hand to move *down* the picture, so an
+upside-down camera stops them firing (static letters are unaffected, the
+features remove rotation). Same three programs and the service; applied
+before the mirror. For the glasses as mounted on Dec 19:
+`ASL_CAMERA=usb ASL_EXPOSURE=6000 ASL_MIRROR=0 ASL_ROTATE=180 python main.py`.
+Rows recorded this way are labelled `:rot180` in the raw file's camera column.
 
 **Open: the first Pi run rendered grey curtains deep blue.** A red/blue swap
 would leave grey grey, so this points at white balance (camera module, tuning

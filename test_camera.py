@@ -375,18 +375,51 @@ class TestMirror(CameraTest):
         with mock.patch.dict(os.environ, {"ASL_MIRROR": "0"}):
             self.assertFalse(cam.mirror_enabled())
 
-    def test_every_program_flips_only_when_mirroring(self):
-        # Watched, recorded and evaluated must be the same picture: a flip
-        # left unconditional in one of them would split them apart.
+    def test_every_program_fixes_the_picture_through_orient(self):
+        # Watched, recorded and evaluated must be the same picture: a flip or
+        # rotation done by hand in one of them would split them apart.
         here = os.path.dirname(os.path.abspath(__file__))
         for name in ("main.py", "collect_data.py", "evaluate.py"):
             with open(os.path.join(here, name), encoding="utf-8") as f:
-                lines = f.read().splitlines()
-            self.assertIn("camera.mirror_enabled()", "\n".join(lines), name)
-            flips = [i for i, l in enumerate(lines) if "cv2.flip(" in l]
-            self.assertTrue(flips, name)
-            for i in flips:
-                self.assertEqual(lines[i - 1].strip(), "if mirror:", name)
+                src = f.read()
+            for needed in ("camera.mirror_enabled()", "camera.rotation()",
+                           "camera.orient(frame, rotate, mirror)"):
+                self.assertIn(needed, src, name)
+            self.assertNotIn("cv2.flip(", src, name)
+            self.assertNotIn("cv2.rotate(", src, name)
+
+
+class TestRotate(CameraTest):
+    """ASL_ROTATE=180 for a camera mounted upside down."""
+
+    def setUp(self):
+        self.cam, self.cv2, _ = self.load(cameras=[])
+        self.calls = []
+        self.cv2.ROTATE_180 = 1
+        self.cv2.rotate = lambda f, code: self.calls.append(("rotate", code)) or f + ["r"]
+        self.cv2.flip = lambda f, code: self.calls.append(("flip", code)) or f + ["m"]
+
+    def test_only_180_turns_it(self):
+        self.assertEqual(self.cam.rotation({"ASL_ROTATE": "180"}), 180)
+        self.assertEqual(self.cam.rotation({"ASL_ROTATE": " 180 "}), 180)
+        for text in ("", "0", "90", "270", "upside down"):
+            self.assertEqual(self.cam.rotation({"ASL_ROTATE": text}), 0, text)
+        self.assertEqual(self.cam.rotation({}), 0)
+
+    def test_default_only_mirrors(self):
+        self.assertEqual(self.cam.orient([], 0, True), ["m"])
+        self.assertEqual(self.calls, [("flip", 1)])
+
+    def test_neither(self):
+        self.assertEqual(self.cam.orient([], 0, False), [])
+        self.assertEqual(self.calls, [])
+
+    def test_rotates_before_mirroring(self):
+        self.assertEqual(self.cam.orient([], 180, True), ["r", "m"])
+        self.assertEqual(self.calls, [("rotate", 1), ("flip", 1)])
+
+    def test_rotate_without_mirror(self):
+        self.assertEqual(self.cam.orient([], 180, False), ["r"])
 
 
 class TestRibbonCamera(CameraTest):

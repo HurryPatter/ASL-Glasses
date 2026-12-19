@@ -157,13 +157,15 @@ def open_raw_output(path=None):
 
 
 def camera_label(source):
-    """csi, or usb with the exposure camera.py set (usb:exp10000, usb:auto)."""
+    """csi, or usb with the exposure camera.py set (usb:exp10000, usb:auto),
+    plus :rot180 when the picture was turned the right way up."""
+    rot = ":rot180" if camera.rotation() == 180 else ""
     if source != "usb":
-        return source
+        return source + rot
     exposure = camera.last_usb.get("exposure")
     if exposure == "auto":
-        return "usb:auto"
-    return f"usb:exp{exposure}" if exposure else "usb"
+        return "usb:auto" + rot
+    return (f"usb:exp{exposure}" if exposure else "usb") + rot
 
 
 def main():
@@ -187,6 +189,7 @@ def main():
     source = camera.detect_source()
     cap = camera.open_camera(source=source)   # ribbon camera, else USB webcam
     mirror = camera.mirror_enabled()          # ASL_MIRROR=0: worn camera
+    rotate = camera.rotation()                # ASL_ROTATE=180: upside down
     if not cap.isOpened():
         landmarker.close()
         sys.exit("ERROR: could not open the camera.\n  "
@@ -232,8 +235,7 @@ def main():
             time.sleep(0.05)
             continue
         failing_since = None
-        if mirror:
-            frame = cv2.flip(frame, 1)
+        frame = camera.orient(frame, rotate, mirror)
         h, w = frame.shape[:2]
 
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB,

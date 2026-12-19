@@ -657,9 +657,19 @@ right in the preview. `ASL_MIRROR=0` now turns the flip off in `main.py`,
 the service carries it. Default unchanged (on), so earlier runs stay
 comparable. No effect on recognition, checked in the code rather than
 assumed: `normalize_landmarks` mirrors every hand so the thumb is on +x, and
-the J/Z checks use `abs()` and max-min ranges, never a direction. The raw
-file's `mirrored` column now records the real setting instead of always 1.
-All earlier data and evaluations were mirrored.
+the J/Z checks use `abs()` and max-min ranges for sideways movement, never
+its direction. The raw file's `mirrored` column now records the real setting
+instead of always 1. All earlier data and evaluations were mirrored.
+
+**Same day: the camera sits upside down in the glasses.** `ASL_ROTATE=180`
+turns the picture up in the same three programs (`camera.orient`: rotate,
+then mirror). Unlike the mirror this one matters: `_is_j` needs the pinky to
+drop (image y grows) and `_is_z` needs the index to drift down, so upside
+down neither can fire. Static letters are unaffected (in-plane rotation is
+removed by the features). Only 180 is offered; 90/270 would make the picture
+portrait, untested. Rows recorded rotated carry `:rot180` in `camera`.
+Command for the glasses as mounted:
+`ASL_CAMERA=usb ASL_EXPOSURE=6000 ASL_MIRROR=0 ASL_ROTATE=180 python main.py`.
 
 ### First-person training data and the three-model comparison (Dec 7)
 

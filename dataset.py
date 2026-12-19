@@ -49,7 +49,8 @@ VIEWS = (FRONT, FIRSTPERSON)
 #   session      when this collect_data.py run started (UTC, ISO 8601)
 #   t_ms         milliseconds since the session started (frame timestamp)
 #   device       hwprofile.device_label(): laptop, pi5, ...
-#   camera       csi, or usb plus the exposure set (usb:exp10000, usb:auto)
+#   camera       csi, or usb plus the exposure set (usb:exp10000, usb:auto),
+#                then :rot180 if ASL_ROTATE=180 turned the picture up
 #   frame_w/h    frame size in pixels
 #   mirrored     1 if the frame was flipped left-right before MediaPipe saw it
 #                (flipped unless ASL_MIRROR=0, as in main.py and evaluate.py)
